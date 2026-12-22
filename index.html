@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Healthcare Business Performance Dashboard</title>
+<meta name="description" content="Eight-page business dashboard (sales, receivables, purchase, consumption and stock) for a made-up diagnostics chain, built on synthetic data.">
+
+<style>
+  :root {
+    --color-fg: #1f1e1b; --color-fg-muted: #6b6862; --color-bg: #faf9f5; --color-panel: #ffffff; --color-border-line: #e5e2da;
+    --color-ok: #2f7d4a; --color-warn: #b7791f; --color-bad: #b3261e;
+    --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-anthropic-serif: Georgia, "Times New Roman", serif;
+    --cds-font-size-caption: 12px; --cds-font-size-body: 14px; --cds-font-size-heading: 16px; --cds-font-size-title: 28px; --cds-font-weight-medium: 600;
+    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-radius: 8px;
+    --cds-chart-grid: #eeece6; --cds-chart-axis: #cfcbc2; --cds-chart-reference: #9a968d; --cds-chart-status-critical: #c8553d;
+    --cds-text-secondary: #6b6862; --cds-surface-popover: #ffffff; --cds-border: #dedad1; --cds-shadow-popover: 0 4px 14px rgba(0,0,0,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-fg: #ecebe6; --color-fg-muted: #a8a59d; --color-bg: #1c1b19; --color-panel: #262522; --color-border-line: #3a3935;
+      --color-ok: #6cc08b; --color-bad: #f08a80; --cds-chart-grid: #33322e; --cds-chart-axis: #4a4843;
+      --cds-text-secondary: #a8a59d; --cds-surface-popover: #2e2d2a; --cds-border: #45433e;
+    }
+  }
+  body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: 14px; line-height: 1.45; }
+  #dash-root { max-width: 1200px; margin: 0 auto; padding: 24px 20px 48px; }
+  .dash-select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--color-border-line); background-color: var(--color-panel); color: var(--color-fg); }
+  .dash-skeleton { color: transparent; }
+</style>
+</head>
+<body>
+<div id="dash-root">
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .nw { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .nw-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--color-border-line); }
+  .nw-tab { appearance: none; font: inherit; font-size: var(--cds-font-size-body); padding: 8px 14px; cursor: pointer; background: none; color: var(--color-fg-muted); border: 1px solid transparent; border-bottom: none; border-radius: var(--cds-radius) var(--cds-radius) 0 0; margin-bottom: -1px; }
+  .nw-tab:hover { color: var(--color-fg); }
+  .nw-tab[aria-selected="true"] { background: var(--color-panel); border-color: var(--color-border-line); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .nw-tab:focus-visible, .nw-reset:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .nw-reset { appearance: none; background: none; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 5px 10px; font: inherit; color: var(--color-fg); cursor: pointer; }
+  .nw-reset:disabled { opacity: 0.45; cursor: default; }
+  .nw-btn { appearance: none; background: none; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); font: inherit; color: var(--color-fg); cursor: pointer; }
+  .nw-btn:hover { background: color-mix(in srgb, var(--color-fg) 5%, transparent); } .nw-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .nw-page { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .nw-page[hidden] { display: none; }
+  .nw-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cds-gap-md); }
+  .nw-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--cds-gap-md); }
+  .nw-card { min-width: 0; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .nw-card h3 { margin: 0 0 4px; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .nw-sub { margin: 0 0 var(--cds-gap-md); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .nw-kpi-label { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .nw-kpi-value { margin: 6px 0 4px; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nw-kpi-note { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .nw-kpi-note b { font-weight: var(--cds-font-weight-medium); }
+  .nw-chart { position: relative; min-height: 260px; }
+  .nw-chart--short { min-height: 160px; }
+  .nw-chart svg { display: block; overflow: visible; }
+  .nw-table-wrap { overflow-x: auto; }
+  .nw-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .nw-table th, .nw-table td { padding: 7px 10px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+  .nw-table thead th { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); vertical-align: bottom; white-space: normal; }
+  .nw-table th:first-child, .nw-table .nw-left { text-align: left; }
+  .nw-table tbody { min-height: 120px; }
+  .nw-total td { font-weight: var(--cds-font-weight-medium); border-top: 1.5px solid var(--color-fg-muted); }
+  .is-good { color: var(--color-ok); }
+  .is-bad { color: var(--color-bad); }
+  .nw-failed { color: var(--color-fg-muted); }
+  .nw-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: var(--cds-font-size-caption); }
+  .nw-key, .nw-lg { display: inline-flex; align-items: center; gap: 6px; }
+  .nw-lg { appearance: none; background: none; border: 0; padding: 2px 0; font: inherit; color: var(--color-fg); cursor: pointer; }
+  .nw-lg[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+  .nw-lg:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 3px; }
+  .nw-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+  .nw-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 9px; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nw-tip-h { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .nw-axis text, text.nw-axis { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .nw-axis path, .nw-axis line { stroke: var(--cds-chart-axis); }
+  .nw-grid line { stroke: var(--cds-chart-grid); }
+  .nw-barlabel { fill: var(--color-fg); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; }
+  .nw-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .nw-guide { stroke: var(--cds-chart-reference); stroke-dasharray: 3 3; }
+  .nw-note { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  @media print {
+    .nw-tabs, .ov-filters { display: none; }
+    .nw-page + .nw-page { break-before: page; }
+    .nw-print-title { display: block !important; }
+  }
+  .nw-seghead { margin: 0; padding: 8px 14px; border-radius: var(--cds-radius); font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .nw-seghead--overall { background: #1F2A44; color: #FFFFFF; }
+  .nw-seghead--rad { background: #CFE4F7; color: #0F2A47; }
+  .nw-seghead--lab { background: #FFF0B3; color: #3B2F00; }
+  .nw-seghead--gen { background: #F9D3E3; color: #4A0F2B; }
+  .nw-kpi--blue,.nw-kpi--green, .nw-kpi--orange, .nw-kpi--purple, .nw-kpi--pink, .nw-kpi--red { border-top: 3px solid var(--k); }
+  .nw-kpi--blue { --k: #1e90ff; } .nw-kpi--green { --k: #2e9e6a; } .nw-kpi--orange { --k: #ef7d32; } .nw-kpi--purple { --k: #7b5cd6; } .nw-kpi--pink { --k: #d6458b; } .nw-kpi--red { --k: #d64545; }
+  .nw-kpi--blue .nw-kpi-label, .nw-kpi--green .nw-kpi-label, .nw-kpi--orange .nw-kpi-label, .nw-kpi--purple .nw-kpi-label, .nw-kpi--pink .nw-kpi-label, .nw-kpi--red .nw-kpi-label { color: var(--k); text-transform: uppercase; letter-spacing: .03em; font-weight: var(--cds-font-weight-medium); }
+  .nw-kpi-value--sm { font-size: 22px; }
+  .nw-tree .nw-grp th { text-align: center; border-left: 1px solid var(--color-border-line); }
+  .nw-tree .nw-grp th[data-field] { text-align: left; border-left: 0; }
+  .nw-tree th, .nw-tree td { padding: 6px 7px; font-size: 12.5px; }
+  .nw-tree thead th[data-field] { white-space: nowrap; }
+  .nw-sortable { cursor: pointer; } .nw-sortable:hover { color: var(--color-fg); }
+  .nw-sortable[aria-sort="descending"]::after { content: " ↓"; } .nw-sortable[aria-sort="ascending"]::after { content: " ↑"; }
+  .nw-tree-div td { font-weight: var(--cds-font-weight-medium); background: color-mix(in srgb, var(--color-fg) 4%, transparent); }
+  .nw-tree-dept td:first-child { padding-left: 34px; }
+  .nw-tree-toggle { appearance: none; width: 18px; height: 18px; padding: 0; line-height: 14px; border: 1px solid var(--color-border-line); border-radius: 4px; background: var(--color-panel); color: var(--color-fg); font: inherit; cursor: pointer; }
+  .nw-callout { margin: 0; padding: var(--cds-pad-md) var(--cds-pad-lg); border-left: 3px solid #3b6ea8; border-radius: var(--cds-radius); background: color-mix(in srgb, #3b6ea8 8%, var(--color-panel)); font-size: var(--cds-font-size-caption); max-width: none; }
+  .nw-red { color: #d64545; } .nw-amber { color: #c26a1b; }
+  .nw-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--cds-gap-sm); }
+  .nw-card-tools { display: inline-flex; gap: 6px; } .nw-card-tools .nw-btn { font-size: var(--cds-font-size-caption); padding: 3px 8px; }
+  .nw-buckets { display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
+  .nw-bk { border-radius: var(--cds-radius); } .nw-bk.is-open { background: color-mix(in srgb, var(--color-fg) 4%, transparent); }
+  .nw-bk-head { appearance: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--cds-radius); }
+  .nw-bk-head:hover:not(:disabled) { background: color-mix(in srgb, var(--color-fg) 5%, transparent); } .nw-bk-head:disabled { cursor: default; opacity: .6; }
+  .nw-bk-head:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+  .nw-bk-name::before { content: "▸ "; color: var(--color-fg-muted); } .nw-bk.is-open .nw-bk-name::before { content: "▾ "; }
+  .nw-bk-bar { display: flex; align-items: center; gap: 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .nw-bk-bar i { display: block; height: 14px; min-width: 3px; max-width: 70%; border-radius: 3px; flex: none; }
+  .nw-bk-items { margin: 4px 8px 10px; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); max-height: 420px; overflow: auto; }
+  .nw-table--compact th, .nw-table--compact td { padding: 5px 8px; font-size: var(--cds-font-size-caption); }
+  .nw-chart--auto { min-height: 0; }
+  .nw { --ov-y2023: #118DFF; --ov-y2024: #12239E; --ov-y2025: #E66C37; --ov-y2026: #6B007B; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nw { --ov-y2023: #3FA6FF; --ov-y2024: #8C9BFF; --ov-y2025: #F08A5D; --ov-y2026: #D17AE0; } }
+  :root[data-theme="dark"] .nw { --ov-y2023: #3FA6FF; --ov-y2024: #8C9BFF; --ov-y2025: #F08A5D; --ov-y2026: #D17AE0; }
+  .ov-eyebrow { margin: 0 0 var(--cds-gap-xs); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); text-transform: uppercase; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .ov-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .ov-lede { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); }
+  .ov-lede b { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .ov-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); align-items: end; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); }
+  .ov-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ov-field[hidden] { display: none; }
+  .ov-flabel { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ov-dd { position: relative; }
+  .ov-ddbtn { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background-color: var(--color-bg); color: var(--color-fg); font-size: var(--cds-font-size-body); white-space: nowrap; user-select: none; }
+  .ov-ddbtn::-webkit-details-marker { display: none; } .ov-ddbtn::marker { content: ''; }
+  .ov-ddbtn > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ov-ddbtn::after { content: ''; flex: none; width: 7px; height: 7px; margin-top: -3px; border-right: 1.5px solid var(--color-fg-muted); border-bottom: 1.5px solid var(--color-fg-muted); transform: rotate(45deg); }
+  .ov-dd[open] .ov-ddbtn::after { margin-top: 3px; transform: rotate(-135deg); }
+  .ov-ddbtn:hover, .ov-dd[open] .ov-ddbtn { border-color: var(--color-fg-muted); }
+  .ov-ddbtn:focus-visible, .ov-reset:focus-visible, .ov-ddopt input:focus-visible { outline: 2px solid var(--ov-y2023); outline-offset: 2px; }
+  .ov-ddpanel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 4px; }
+  .ov-ddopt { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: var(--cds-font-size-body); color: var(--color-fg); }
+  .ov-ddopt:hover { background-color: var(--color-panel); }
+  .ov-ddall { font-weight: var(--cds-font-weight-medium); border-bottom: 1px solid var(--color-border-line); border-radius: 6px 6px 0 0; margin-bottom: 2px; }
+  .ov-ddopt input { margin: 0; width: 15px; height: 15px; accent-color: var(--color-fg); cursor: pointer; }
+  .ov-field select { width: 100%; }
+  .ov-ddbtn, .ov-field select { box-sizing: border-box; height: 38px; }
+  .ov-field--reset { align-items: flex-start; }
+  .ov-reset { font: inherit; font-size: var(--cds-font-size-caption); background: none; border: none; color: var(--color-fg-muted); text-decoration: underline; cursor: pointer; padding: 9px 4px; }
+  @media print { .ov-ddpanel { display: none; } }
+  .ov-page { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .ov-seg { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .ov-seg[hidden] { display: none; }
+  .ov-grid { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); }
+  .ov-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .ov-card--wide { grid-column: 1 / -1; }
+  .ov-card h3 { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .ov-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .ov-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .ov-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .ov-legend .k2023 i { background: var(--ov-y2023); } .ov-legend .k2024 i { background: var(--ov-y2024); } .ov-legend .k2025 i { background: var(--ov-y2025); } .ov-legend .k2026 i { background: var(--ov-y2026); }
+  .ov-chart { position: relative; min-height: 320px; }
+  .ov-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .ov-chart .tick text, .ov-chart .ov-axislabel { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .ov-chart .domain { stroke: var(--cds-chart-axis); }
+  .ov-chart .tick line { stroke: var(--cds-chart-grid); }
+  .ov-chart .ov-dl { font-size: 9px; font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--color-panel); stroke-width: 3px; }
+  .ov-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); line-height: 1.45; min-width: 190px; }
+  .ov-tip .t { font-weight: var(--cds-font-weight-medium); margin-bottom: 2px; }
+  .ov-tip .r { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+  .ov-tip .r span:first-child { color: var(--cds-text-secondary); }
+  .ov-scroll { overflow-x: auto; }
+  .ov-table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ov-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 5px 7px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; vertical-align: bottom; }
+  .ov-table th:first-child, .ov-table td:first-child, .ov-table .ov-l { text-align: left; }
+  .ov-table td { text-align: right; padding: 4px 7px; white-space: nowrap; border-bottom: 1px solid var(--color-border-line); }
+  .ov-table tr.ov-total td { font-weight: var(--cds-font-weight-medium); border-top: 2px solid var(--color-fg-muted); border-bottom: none; }
+  .ov-table td.ov-pos { color: var(--color-ok); } .ov-table td.ov-neg { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
+  .ov-table td.ov-pos::before { content: "\25B2\00A0"; font-size: 9px; } .ov-table td.ov-neg::before { content: "\25BC\00A0"; font-size: 9px; }
+  .ov-table td.ov-fc { font-style: italic; color: var(--color-fg-muted); }
+  .ov-table td.ov-msg { text-align: left; color: var(--color-fg-muted); padding: 12px 7px; }
+  .ov-table .ov-sep { border-left: 1px solid var(--color-border-line); }
+  .ov-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .ov-hide-y2023 [data-y="2023"], .ov-hide-y2024 [data-y="2024"], .ov-hide-y2025 [data-y="2025"], .ov-hide-y2026 [data-y="2026"],
+  .ov-hide-fy2023-24 [data-fy="2023-24"], .ov-hide-fy2024-25 [data-fy="2024-25"], .ov-hide-fy2025-26 [data-fy="2025-26"], .ov-hide-fy2026-27 [data-fy="2026-27"] { display: none; }
+  .ov-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .ov-foot summary { cursor: pointer; color: var(--color-fg); }
+  .ov-foot ul { margin: var(--cds-gap-sm) 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; max-width: 80ch; }
+  .nw-print-title { display: none; margin: 0; font-size: var(--cds-font-size-heading); }
+</style>
+
+<div class="nw">
+  <header id="head">
+    <p class="ov-eyebrow" id="range">Northwind Diagnostics · sample data · <span data-draw="range">—</span></p>
+    <h1 class="ov-title" id="title">Healthcare Business Performance Dashboard</h1>
+    <p class="ov-lede" id="lede">Overall actual sales for 2026 in the selected months: <b data-draw="ytd" data-source="ov_cal" data-field="A2026" data-where="Segment=Overall&amp;Month=Total">—</b>, a change of <b data-draw="ytdg" data-source="ov_cal" data-field="AG2526" data-where="Segment=Overall&amp;Month=Total">—</b> against the same months of 2025. Data to <b data-draw="asof">—</b>.</p>
+  </header>
+
+  <nav class="nw-tabs" role="tablist" aria-label="Dashboard pages">
+    <button type="button" class="nw-tab" role="tab" id="tab-overview" data-page="overview" aria-selected="true">Overview</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-centres" data-page="centres" aria-selected="false" tabindex="-1">Centres &amp; cases</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-departments" data-page="departments" aria-selected="false" tabindex="-1">Departments</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-outstanding" data-page="outstanding" aria-selected="false" tabindex="-1">Outstanding</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-settlement" data-page="settlement" aria-selected="false" tabindex="-1">Settlement</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-spc" data-page="spc" aria-selected="false" tabindex="-1">Sales · Purchase · Consumption</button>
+    <button type="button" class="nw-tab" role="tab" id="tab-stocks" data-page="stocks" aria-selected="false" tabindex="-1">Stocks Timeline &amp; Expiry</button>
+  </nav>
+
+  <div class="ov-filters" id="filters" role="group" aria-label="Filters">
+    <div class="ov-field">
+      <span class="ov-flabel"><label for="centre-filter">Centre</label></span>
+      <select class="dash-select nw-centre" id="centre-filter" aria-label="Centre">
+        <option value="">All centres</option>
+        <option value="Central Hub">Central Hub</option>
+        <option value="North Branch">North Branch</option>
+        <option value="South Branch">South Branch</option>
+        <option value="East Branch">East Branch</option>
+        <option value="West Branch">West Branch</option>
+      </select>
+    </div>
+    <div class="ov-field ov-only">
+      <span class="ov-flabel">Segment</span>
+      <details class="ov-dd" data-p="segments">
+        <summary class="ov-ddbtn"><span data-draw="ddsum" data-dd="segments">—</span></summary>
+        <div class="ov-ddpanel" role="group" aria-label="Segment">
+          <label class="ov-ddopt ov-ddall"><input type="checkbox" data-p="segments" data-all=""> Select all</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="segments" data-v="Overall"> Overall</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="segments" data-v="Radiology"> Radiology</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="segments" data-v="Lab"> Lab</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="segments" data-v="Genetics"> Genetics</label>
+        </div>
+      </details>
+    </div>
+    <div class="ov-field ov-only">
+      <span class="ov-flabel">Year</span>
+      <details class="ov-dd" data-p="years">
+        <summary class="ov-ddbtn"><span data-draw="ddsum" data-dd="years">—</span></summary>
+        <div class="ov-ddpanel" role="group" aria-label="Year">
+          <label class="ov-ddopt ov-ddall"><input type="checkbox" data-p="years" data-all=""> Select all</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="years" data-v="2023"> 2023</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="years" data-v="2024"> 2024</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="years" data-v="2025"> 2025</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="years" data-v="2026"> 2026</label>
+        </div>
+      </details>
+    </div>
+    <div class="ov-field ov-only">
+      <span class="ov-flabel">Financial year</span>
+      <details class="ov-dd" data-p="fys">
+        <summary class="ov-ddbtn"><span data-draw="ddsum" data-dd="fys">—</span></summary>
+        <div class="ov-ddpanel" role="group" aria-label="Financial year">
+          <label class="ov-ddopt ov-ddall"><input type="checkbox" data-p="fys" data-all=""> Select all</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="fys" data-v="2023-24"> 2023-24</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="fys" data-v="2024-25"> 2024-25</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="fys" data-v="2025-26"> 2025-26</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="fys" data-v="2026-27"> 2026-27</label>
+        </div>
+      </details>
+    </div>
+    <div class="ov-field ov-only">
+      <span class="ov-flabel">Month</span>
+      <details class="ov-dd" data-p="months">
+        <summary class="ov-ddbtn"><span data-draw="ddsum" data-dd="months">—</span></summary>
+        <div class="ov-ddpanel" role="group" aria-label="Month">
+          <label class="ov-ddopt ov-ddall"><input type="checkbox" data-p="months" data-all=""> Select all</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="01"> Jan</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="02"> Feb</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="03"> Mar</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="04"> Apr</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="05"> May</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="06"> Jun</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="07"> Jul</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="08"> Aug</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="09"> Sep</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="10"> Oct</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="11"> Nov</label>
+          <label class="ov-ddopt"><input type="checkbox" data-p="months" data-v="12"> Dec</label>
+        </div>
+      </details>
+    </div>
+    <div class="ov-field ov-only">
+      <span class="ov-flabel">2026 in chart &amp; FY 2026-27</span>
+      <select class="dash-select ov-basis" aria-label="2026 in chart and FY 2026-27">
+        <option value="actual">Actual</option>
+        <option value="forecast">Forecast</option>
+      </select>
+    </div>
+    <div class="ov-field ov-field--reset">
+      <button type="button" class="ov-reset" id="reset">Reset filters</button>
+    </div>
+  </div>
+
+  <!-- ================= OVERVIEW ================= -->
+  <section class="nw-page ov-page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+    <h2 class="nw-print-title">Overview</h2>
+
+  <section class="ov-seg" id="ov-overall" data-seg="Overall">
+    <h2 class="nw-seghead nw-seghead--overall">Overall Northwind Sales</h2>
+    <div class="ov-grid">
+      <div class="ov-card ov-card--wide" id="ov-overall-chart" data-embeddable>
+        <h3>Year-wise Sales</h3>
+        <div class="ov-legend"><span class="k2023" data-y="2023"><i></i>Sales 2023</span><span class="k2024" data-y="2024"><i></i>Sales 2024</span><span class="k2025" data-y="2025"><i></i>Sales 2025</span><span class="k2026" data-y="2026"><i></i>Sales 2026</span></div>
+        <div class="ov-chart" data-draw="ovchart" data-seg="Overall" data-label="Overall" data-source="ov_cal"></div>
+      </div>
+      <div class="ov-card" id="ov-overall-monthly" data-embeddable>
+        <h3>Year-wise Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_cal" data-row-key="Segment,Month">
+          <thead></thead>
+          <tbody data-draw="ovcal" data-seg="Overall"></tbody>
+        </table></div>
+      </div>
+      <div class="ov-card" id="ov-overall-fy" data-embeddable>
+        <h3>Financial Year Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_fy" data-row-key="Segment,MonthNo">
+          <thead></thead>
+          <tbody data-draw="ovfy" data-seg="Overall"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ov-seg" id="ov-radiology" data-seg="Radiology">
+    <h2 class="nw-seghead nw-seghead--rad">Radiology</h2>
+    <div class="ov-grid">
+      <div class="ov-card ov-card--wide" id="ov-radiology-chart" data-embeddable>
+        <h3>Year-wise Sales</h3>
+        <div class="ov-legend"><span class="k2023" data-y="2023"><i></i>Sales 2023</span><span class="k2024" data-y="2024"><i></i>Sales 2024</span><span class="k2025" data-y="2025"><i></i>Sales 2025</span><span class="k2026" data-y="2026"><i></i>Sales 2026</span></div>
+        <div class="ov-chart" data-draw="ovchart" data-seg="Radiology" data-label="Radiology" data-source="ov_cal"></div>
+      </div>
+      <div class="ov-card" id="ov-radiology-monthly" data-embeddable>
+        <h3>Year-wise Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_cal" data-row-key="Segment,Month">
+          <thead></thead>
+          <tbody data-draw="ovcal" data-seg="Radiology"></tbody>
+        </table></div>
+      </div>
+      <div class="ov-card" id="ov-radiology-fy" data-embeddable>
+        <h3>Financial Year Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_fy" data-row-key="Segment,MonthNo">
+          <thead></thead>
+          <tbody data-draw="ovfy" data-seg="Radiology"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ov-seg" id="ov-lab" data-seg="Lab">
+    <h2 class="nw-seghead nw-seghead--lab">Lab</h2>
+    <div class="ov-grid">
+      <div class="ov-card ov-card--wide" id="ov-lab-chart" data-embeddable>
+        <h3>Year-wise Sales</h3>
+        <div class="ov-legend"><span class="k2023" data-y="2023"><i></i>Sales 2023</span><span class="k2024" data-y="2024"><i></i>Sales 2024</span><span class="k2025" data-y="2025"><i></i>Sales 2025</span><span class="k2026" data-y="2026"><i></i>Sales 2026</span></div>
+        <div class="ov-chart" data-draw="ovchart" data-seg="Lab" data-label="Lab" data-source="ov_cal"></div>
+      </div>
+      <div class="ov-card" id="ov-lab-monthly" data-embeddable>
+        <h3>Year-wise Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_cal" data-row-key="Segment,Month">
+          <thead></thead>
+          <tbody data-draw="ovcal" data-seg="Lab"></tbody>
+        </table></div>
+      </div>
+      <div class="ov-card" id="ov-lab-fy" data-embeddable>
+        <h3>Financial Year Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_fy" data-row-key="Segment,MonthNo">
+          <thead></thead>
+          <tbody data-draw="ovfy" data-seg="Lab"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ov-seg" id="ov-genetics" data-seg="Genetics">
+    <h2 class="nw-seghead nw-seghead--gen">Genetics</h2>
+    <div class="ov-grid">
+      <div class="ov-card ov-card--wide" id="ov-genetics-chart" data-embeddable>
+        <h3>Year-wise Sales</h3>
+        <div class="ov-legend"><span class="k2023" data-y="2023"><i></i>Sales 2023</span><span class="k2024" data-y="2024"><i></i>Sales 2024</span><span class="k2025" data-y="2025"><i></i>Sales 2025</span><span class="k2026" data-y="2026"><i></i>Sales 2026</span></div>
+        <div class="ov-chart" data-draw="ovchart" data-seg="Genetics" data-label="Genetics" data-source="ov_cal"></div>
+      </div>
+      <div class="ov-card" id="ov-genetics-monthly" data-embeddable>
+        <h3>Year-wise Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_cal" data-row-key="Segment,Month">
+          <thead></thead>
+          <tbody data-draw="ovcal" data-seg="Genetics"></tbody>
+        </table></div>
+      </div>
+      <div class="ov-card" id="ov-genetics-fy" data-embeddable>
+        <h3>Financial Year Sales and Growth</h3>
+        <div class="ov-scroll"><table class="ov-table" data-source="ov_fy" data-row-key="Segment,MonthNo">
+          <thead></thead>
+          <tbody data-draw="ovfy" data-seg="Genetics"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+  </section>
+
+  <!-- ================= CENTRES & CASES ================= -->
+  <section class="nw-page" id="centres" role="tabpanel" aria-labelledby="tab-centres" hidden>
+    <h2 class="nw-print-title">Centres &amp; cases</h2>
+    <div class="nw-grid2">
+      <div class="nw-card" id="month-sales-card" data-embeddable>
+        <h3 id="month-sales-title">Monthly sales</h3>
+        <p class="nw-sub">₹ crore, last 24 months.</p>
+        <div class="nw-chart dash-skeleton" id="month-sales" data-draw="chart-month-sales" data-source="monthly_tot"></div>
+      </div>
+      <div class="nw-card" id="month-cases-card" data-embeddable>
+        <h3 id="month-cases-title">Monthly cases</h3>
+        <p class="nw-sub">Lakh cases, last 24 months. Lab volumes rise every monsoon (July–September).</p>
+        <div class="nw-chart dash-skeleton" id="month-cases" data-draw="chart-month-cases" data-source="monthly_tot"></div>
+      </div>
+    </div>
+
+    <div class="nw-card" id="centre-trend-card" data-embeddable>
+      <h3 id="centre-trend-title">Monthly sales by centre</h3>
+      <p class="nw-sub">₹ crore, last 24 months, all centres whatever the filter. West Branch opened in June 2024 and has grown fastest since.</p>
+      <div class="nw-legend">
+        <button type="button" class="nw-lg" data-series="Central Hub" aria-pressed="false"><i class="nw-sw" data-ci="0"></i>Central Hub</button>
+        <button type="button" class="nw-lg" data-series="North Branch" aria-pressed="false"><i class="nw-sw" data-ci="1"></i>North Branch</button>
+        <button type="button" class="nw-lg" data-series="South Branch" aria-pressed="false"><i class="nw-sw" data-ci="2"></i>South Branch</button>
+        <button type="button" class="nw-lg" data-series="East Branch" aria-pressed="false"><i class="nw-sw" data-ci="3"></i>East Branch</button>
+        <button type="button" class="nw-lg" data-series="West Branch" aria-pressed="false"><i class="nw-sw" data-ci="4"></i>West Branch</button>
+      </div>
+      <div class="nw-chart dash-skeleton" id="centre-trend" data-draw="chart-centre-trend" data-source="centre_month"></div>
+    </div>
+
+    <div class="nw-card" id="centre-table-card" data-embeddable>
+      <h3 id="centre-table-title">Centre performance, last 12 months</h3>
+      <p class="nw-sub">Dec 2025–Nov 2026 against Dec 2024–Nov 2025, all centres whatever the filter.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="centre-table" data-source="centre_tbl" data-row-key="centre">
+          <thead><tr>
+            <th data-field="centre">Centre</th>
+            <th data-field="sales_cr" data-fmt="cr">Sales (₹ Cr)</th>
+            <th data-field="prev_cr" data-fmt="cr">Prior 12 months</th>
+            <th data-field="growth_pct" data-fmt="signed">Growth</th>
+            <th data-field="cases_lakh" data-fmt="cr">Cases (lakh)</th>
+            <th data-field="avg_ticket" data-fmt="int">₹ per case</th>
+            <th data-field="share_pct" data-fmt="pct">Share of sales</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DEPARTMENTS ================= -->
+  <section class="nw-page" id="departments" role="tabpanel" aria-labelledby="tab-departments" hidden>
+    <h2 class="nw-print-title">Departments</h2>
+    <div class="nw-card" id="dept-chart-card" data-embeddable>
+      <h3 id="dept-chart-title">Sales by department, last 12 months</h3>
+      <p class="nw-sub">₹ crore for Dec 2025–Nov 2026, with growth on the 12 months before.</p>
+      <div class="nw-legend">
+        <span class="nw-key"><i class="nw-sw" data-ci="0"></i>Radiology</span>
+        <span class="nw-key"><i class="nw-sw" data-ci="1"></i>Laboratory</span>
+        <span class="nw-key"><i class="nw-sw" data-ci="2"></i>Genetics</span>
+      </div>
+      <div class="nw-chart dash-skeleton" id="dept-chart" data-draw="chart-dept" data-source="dept_tbl"></div>
+    </div>
+    <div class="nw-card" id="dept-table-card" data-embeddable>
+      <h3 id="dept-table-title">Department details, last 12 months</h3>
+      <p class="nw-sub">Revenue per case shows the price mix: PET-CT and NGS are low volume but high value.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="dept-table" data-source="dept_tbl" data-row-key="department">
+          <thead><tr>
+            <th data-field="department">Department</th>
+            <th data-field="division" class="nw-left">Division</th>
+            <th data-field="sales_cr" data-fmt="cr">Sales (₹ Cr)</th>
+            <th data-field="growth_pct" data-fmt="signed">Growth</th>
+            <th data-field="cases_k" data-fmt="one">Cases ('000)</th>
+            <th data-field="avg_ticket" data-fmt="int">₹ per case</th>
+            <th data-field="share_pct" data-fmt="pct">Share of sales</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= OUTSTANDING ================= -->
+  <section class="nw-page" id="outstanding" role="tabpanel" aria-labelledby="tab-outstanding" hidden>
+    <h2 class="nw-print-title">Outstanding</h2>
+    <div class="nw-kpis">
+      <div class="nw-card" id="os-kpi-due" data-embeddable>
+        <p class="nw-kpi-label">Total outstanding, 30 Nov 2026</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="due_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="open_bills" data-row="0" data-fmt="int">—</b> open bills</p>
+      </div>
+      <div class="nw-card" id="os-kpi-over90" data-embeddable>
+        <p class="nw-kpi-label">Older than 90 days</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="over90_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="over90_pct" data-row="0" data-fmt="pct">—</b> of all dues</p>
+      </div>
+      <div class="nw-card" id="os-kpi-disputed" data-embeddable>
+        <p class="nw-kpi-label">Disputed with insurers and schemes</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="disputed_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note">Bills the client has queried</p>
+      </div>
+      <div class="nw-card" id="os-kpi-clients" data-embeddable>
+        <p class="nw-kpi-label">Clients with dues</p>
+        <p class="nw-kpi-value"><span class="dash-skeleton" data-draw="num" data-source="os_sum" data-field="clients" data-row="0" data-fmt="int">—</span></p>
+        <p class="nw-kpi-note">Hospitals, corporates, insurers, schemes, franchises</p>
+      </div>
+    </div>
+
+    <div class="nw-grid2">
+      <div class="nw-card" id="aging-card" data-embeddable>
+        <h3 id="aging-title">Outstanding by age</h3>
+        <p class="nw-sub">₹ crore and share of all dues, by days since the visit month.</p>
+        <div class="nw-chart dash-skeleton" id="aging-chart" data-draw="chart-aging" data-source="os_aging"></div>
+      </div>
+      <div class="nw-card" id="os-type-card" data-embeddable>
+        <h3 id="os-type-title">Outstanding by client type</h3>
+        <p class="nw-sub">₹ crore. Insurers and government schemes pay slowest.</p>
+        <div class="nw-legend">
+          <span class="nw-key"><i class="nw-sw" data-ci="0"></i>Up to 90 days</span>
+          <span class="nw-key"><i class="nw-sw" data-color="var(--cds-chart-status-critical)"></i>Over 90 days</span>
+        </div>
+        <div class="nw-chart nw-chart--short dash-skeleton" id="os-type-chart" data-draw="chart-os-type" data-source="os_type"></div>
+      </div>
+    </div>
+
+    <div class="nw-card" id="os-clients-card" data-embeddable>
+      <h3 id="os-clients-title">Top 15 clients by outstanding</h3>
+      <p class="nw-sub">₹ lakh. Oldest visit is the earliest month with an unpaid bill.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="os-clients-table" data-source="os_clients" data-row-key="client">
+          <thead><tr>
+            <th data-field="client">Client</th>
+            <th data-field="client_type" class="nw-left">Type</th>
+            <th data-field="pro" class="nw-left">PRO</th>
+            <th data-field="due_lakh" data-fmt="one">Due (₹ lakh)</th>
+            <th data-field="over90_lakh" data-fmt="one">Over 90 days</th>
+            <th data-field="disputed_lakh" data-fmt="one">Disputed</th>
+            <th data-field="oldest_month" data-fmt="month">Oldest visit</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="nw-card" id="os-pro-card" data-embeddable>
+      <h3 id="os-pro-title">Outstanding by PRO</h3>
+      <p class="nw-sub">Each PRO (relationship officer) follows up on their own clients' dues.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="os-pro-table" data-source="os_pro" data-row-key="pro">
+          <thead><tr>
+            <th data-field="pro">PRO</th>
+            <th data-field="clients" data-fmt="int">Clients</th>
+            <th data-field="due_cr" data-fmt="cr">Due (₹ Cr)</th>
+            <th data-field="over90_cr" data-fmt="cr">Over 90 days (₹ Cr)</th>
+            <th data-field="over90_pct" data-fmt="pct">Share over 90 days</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SETTLEMENT ================= -->
+  <section class="nw-page" id="settlement" role="tabpanel" aria-labelledby="tab-settlement" hidden>
+    <h2 class="nw-print-title">Settlement</h2>
+    <div class="nw-kpis">
+      <div class="nw-card" id="set-kpi-received" data-embeddable>
+        <p class="nw-kpi-label">Received, Dec 2025–Nov 2026</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="received_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note">of ₹<b class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="claimed_cr" data-row="0">—</b> Cr settled</p>
+      </div>
+      <div class="nw-card" id="set-kpi-tds" data-embeddable>
+        <p class="nw-kpi-label">TDS deducted, same 12 months</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="tds_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note">Claimable against income tax</p>
+      </div>
+      <div class="nw-card" id="set-kpi-deduction" data-embeddable>
+        <p class="nw-kpi-label">Deductions, same 12 months</p>
+        <p class="nw-kpi-value">₹<span class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="deduction_cr" data-row="0">—</span> Cr</p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="deduction_pct" data-row="0" data-fmt="pct">—</b> of the amount settled</p>
+      </div>
+      <div class="nw-card" id="set-kpi-days" data-embeddable>
+        <p class="nw-kpi-label">Average days to settle</p>
+        <p class="nw-kpi-value"><span class="dash-skeleton" data-draw="num" data-source="set_sum" data-field="avg_days" data-row="0" data-fmt="int">—</span> days</p>
+        <p class="nw-kpi-note">From bill to payment, weighted by amount</p>
+      </div>
+    </div>
+
+    <div class="nw-card" id="set-month-card" data-embeddable>
+      <h3 id="set-month-title">Settlements by month</h3>
+      <p class="nw-sub">₹ crore. Each bar is the amount settled: what was received, TDS and deductions.</p>
+      <div class="nw-legend">
+        <span class="nw-key"><i class="nw-sw" data-ci="0"></i>Received</span>
+        <span class="nw-key"><i class="nw-sw" data-ci="2"></i>TDS</span>
+        <span class="nw-key"><i class="nw-sw" data-color="var(--cds-chart-status-critical)"></i>Deductions</span>
+      </div>
+      <div class="nw-chart dash-skeleton" id="set-month-chart" data-draw="chart-set-month" data-source="set_month"></div>
+    </div>
+
+    <div class="nw-grid2">
+      <div class="nw-card" id="set-type-card" data-embeddable>
+        <h3 id="set-type-title">By client type, last 12 months</h3>
+        <p class="nw-sub">Insurers deduct most and pay slowest.</p>
+        <div class="nw-table-wrap">
+          <table class="nw-table" id="set-type-table" data-source="set_type" data-row-key="client_type">
+            <thead><tr>
+              <th data-field="client_type">Client type</th>
+              <th data-field="received_cr" data-fmt="cr">Received (₹ Cr)</th>
+              <th data-field="tds_cr" data-fmt="cr">TDS (₹ Cr)</th>
+              <th data-field="deduction_pct" data-fmt="pct">Deduction rate</th>
+              <th data-field="avg_days" data-fmt="int">Days to settle</th>
+            </tr></thead>
+            <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="nw-card" id="set-mode-card" data-embeddable>
+        <h3 id="set-mode-title">Received by payment mode, last 12 months</h3>
+        <p class="nw-sub">₹ crore and share of the amount received.</p>
+        <div class="nw-chart nw-chart--short dash-skeleton" id="set-mode-chart" data-draw="chart-set-mode" data-source="set_mode"></div>
+      </div>
+    </div>
+
+    <div class="nw-card" id="set-clients-card" data-embeddable>
+      <h3 id="set-clients-title">Top 10 paying clients, last 12 months</h3>
+      <p class="nw-sub">₹ lakh received, with the share deducted and days to settle.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="set-clients-table" data-source="set_clients" data-row-key="client">
+          <thead><tr>
+            <th data-field="client">Client</th>
+            <th data-field="client_type" class="nw-left">Type</th>
+            <th data-field="received_lakh" data-fmt="one">Received (₹ lakh)</th>
+            <th data-field="deduction_pct" data-fmt="pct">Deduction rate</th>
+            <th data-field="avg_days" data-fmt="int">Days to settle</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SALES · PURCHASE · CONSUMPTION ================= -->
+  <section class="nw-page" id="spc" role="tabpanel" aria-labelledby="tab-spc" hidden>
+    <h2 class="nw-print-title">Sales · Purchase · Consumption</h2>
+    <div class="nw-kpis">
+      <div class="nw-card nw-kpi--blue" id="spc-kpi-sales" data-embeddable>
+        <p class="nw-kpi-label">Sales, <span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="period" data-row="0" data-fmt="text">—</span></p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="sales" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note">≈ ₹<b class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="sales_cr" data-row="0">—</b> Cr</p>
+      </div>
+      <div class="nw-card nw-kpi--green" id="spc-kpi-purchase" data-embeddable>
+        <p class="nw-kpi-label">Purchase (GRN)</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="purchase" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note">≈ ₹<b class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="purchase_cr" data-row="0">—</b> Cr of goods received</p>
+      </div>
+      <div class="nw-card nw-kpi--orange" id="spc-kpi-consumption" data-embeddable>
+        <p class="nw-kpi-label">Consumption</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="consumption" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note">≈ ₹<b class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="consumption_cr" data-row="0">—</b> Cr used in tests and scans</p>
+      </div>
+      <div class="nw-card nw-kpi--purple" id="spc-kpi-ppct" data-embeddable>
+        <p class="nw-kpi-label">Purchase % of sales</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="purchase_pct" data-row="0" data-fmt="pct">—</span></p>
+        <p class="nw-kpi-note">GRN amount ÷ sales, same months</p>
+      </div>
+      <div class="nw-card nw-kpi--pink" id="spc-kpi-cpct" data-embeddable>
+        <p class="nw-kpi-label">Consumption % of sales</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="consumption_pct" data-row="0" data-fmt="pct">—</span></p>
+        <p class="nw-kpi-note">Consumption ÷ sales, same months</p>
+      </div>
+    </div>
+
+    <div class="nw-card" id="spc-table-card" data-embeddable>
+      <h3 id="spc-table-title">Division &amp; department wise sales, purchase &amp; consumption</h3>
+      <p class="nw-sub">₹. Click − or + to close or open a division, and any column heading to sort. Blank where a department has no sales, purchase or recorded consumption.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table nw-tree" id="spc-table" data-source="spc_tree" data-row-key="key">
+          <thead>
+            <tr class="nw-grp">
+              <th rowspan="2" data-field="name">Division / Department</th>
+              <th colspan="3"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="m1_label" data-row="0" data-fmt="text">—</span></th>
+              <th colspan="3"><span class="dash-skeleton" data-draw="num" data-source="spc_kpi" data-field="m2_label" data-row="0" data-fmt="text">—</span></th>
+              <th colspan="5">Total</th>
+            </tr>
+            <tr>
+              <th data-field="m1_sales" data-fmt="inrn">Sales</th><th data-field="m1_purchase" data-fmt="inrn">Purchase</th><th data-field="m1_cons" data-fmt="inrn">Consumption</th>
+              <th data-field="m2_sales" data-fmt="inrn">Sales</th><th data-field="m2_purchase" data-fmt="inrn">Purchase</th><th data-field="m2_cons" data-fmt="inrn">Consumption</th>
+              <th data-field="t_sales" data-fmt="inrn">Sales</th><th data-field="t_purchase" data-fmt="inrn">Purchase</th><th data-field="t_cons" data-fmt="inrn">Consumption</th>
+              <th data-field="t_ppct" data-fmt="pct">Purch. % sales</th><th data-field="t_cpct" data-fmt="pct">Cons. % sales</th>
+            </tr>
+          </thead>
+          <tbody class="dash-skeleton" data-draw="tree"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="nw-grid2">
+      <div class="nw-card" id="spc-trend-card" data-embeddable>
+        <h3 id="spc-trend-title">Purchase and consumption as % of sales</h3>
+        <p class="nw-sub">Each month from April 2025. Purchase runs above consumption in months with bulk orders.</p>
+        <div class="nw-legend">
+          <span class="nw-key"><i class="nw-sw" data-ci="0"></i>Purchase</span>
+          <span class="nw-key"><i class="nw-sw" data-ci="1"></i>Consumption</span>
+        </div>
+        <div class="nw-chart dash-skeleton" id="spc-trend-chart" data-draw="chart-spc-trend" data-source="spc_trend"></div>
+      </div>
+      <div class="nw-card" id="spc-dept-card" data-embeddable>
+        <h3 id="spc-dept-title">Consumption % of sales by department</h3>
+        <p class="nw-sub">Latest two months, for departments that record consumption. Reagent-heavy tests cost the most to run.</p>
+        <div class="nw-legend">
+          <span class="nw-key"><i class="nw-sw" data-ci="0"></i>Radiology</span>
+          <span class="nw-key"><i class="nw-sw" data-ci="1"></i>Laboratory</span>
+          <span class="nw-key"><i class="nw-sw" data-ci="2"></i>Genetics</span>
+        </div>
+        <div class="nw-chart nw-chart--auto dash-skeleton" id="spc-dept-chart" data-draw="chart-spc-dept" data-source="spc_dept"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STOCKS TIMELINE & EXPIRY ================= -->
+  <section class="nw-page" id="stocks" role="tabpanel" aria-labelledby="tab-stocks" hidden>
+    <h2 class="nw-print-title">Stocks Timeline &amp; Expiry</h2>
+    <p class="nw-callout">Month-end closing stock of every item at every centre. A month counts as <b class="nw-red">unused</b> when the item had closing stock but nothing was consumed. <b class="nw-red">Dead stock</b> means unused for 3 months or more in a row; <b class="nw-amber">slow moving</b> means unused for 1 or 2 months. Values are as on <b>30 Nov 2026</b>. The stock sheets start in April 2026, so "Apr 2026 or earlier" marks items unused for the whole period.</p>
+    <div class="nw-kpis">
+      <div class="nw-card nw-kpi--red" id="stk-kpi-dead" data-embeddable>
+        <p class="nw-kpi-label">Dead stock · 3+ months unused</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="dead" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="dead_items" data-row="0" data-fmt="int">—</b> items · <b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="dead_pct" data-row="0" data-fmt="pct">—</b> of closing value</p>
+      </div>
+      <div class="nw-card nw-kpi--orange" id="stk-kpi-slow" data-embeddable>
+        <p class="nw-kpi-label">Slow moving · 1-2 months unused</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="slow" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="slow_items" data-row="0" data-fmt="int">—</b> items · <b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="slow_pct" data-row="0" data-fmt="pct">—</b> of closing value</p>
+      </div>
+      <div class="nw-card nw-kpi--green" id="stk-kpi-used" data-embeddable>
+        <p class="nw-kpi-label">Used in the month</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="used" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="used_items" data-row="0" data-fmt="int">—</b> items · <b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="used_pct" data-row="0" data-fmt="pct">—</b> of closing value</p>
+      </div>
+      <div class="nw-card nw-kpi--purple" id="stk-kpi-expiry" data-embeddable>
+        <p class="nw-kpi-label">Dead stock expired or expiring ≤90 days</p>
+        <p class="nw-kpi-value nw-kpi-value--sm"><span class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="exp90" data-row="0" data-fmt="inr">—</span></p>
+        <p class="nw-kpi-note"><b class="dash-skeleton" data-draw="num" data-source="stk_kpi" data-field="exp90_pct" data-row="0" data-fmt="pct">—</b> of dead stock</p>
+      </div>
+    </div>
+
+    <div class="nw-card" id="stk-timeline-card" data-embeddable>
+      <h3 id="stk-timeline-title">Stock timeline: month-end closing value by time unused</h3>
+      <p class="nw-sub">₹ lakh, April to November 2026, labelled with dead stock as a share of closing value. Dead stock builds up as items stop being used.</p>
+      <div class="nw-legend">
+        <span class="nw-key"><i class="nw-sw" data-stk="Used in the month"></i>Used in the month</span>
+        <span class="nw-key"><i class="nw-sw" data-stk="Unused 1 month"></i>Unused 1 month</span>
+        <span class="nw-key"><i class="nw-sw" data-stk="Unused 2 months"></i>Unused 2 months</span>
+        <span class="nw-key"><i class="nw-sw" data-stk="Unused 3-5 months"></i>Unused 3-5 months</span>
+        <span class="nw-key"><i class="nw-sw" data-stk="Unused 6+ months"></i>Unused 6+ months</span>
+      </div>
+      <div class="nw-chart dash-skeleton" id="stk-timeline-chart" data-draw="chart-stk-timeline" data-source="stk_timeline"></div>
+    </div>
+
+    <div class="nw-card" id="stk-unused-card" data-embeddable>
+      <div class="nw-card-head">
+        <h3 id="stk-unused-title">Closing value by time unused · 30 Nov 2026</h3>
+        <span class="nw-card-tools"><button type="button" class="nw-btn" data-bk-all="open" data-bk-target="stk-unused">Expand all</button><button type="button" class="nw-btn" data-bk-all="close" data-bk-target="stk-unused">Collapse all</button></span>
+      </div>
+      <p class="nw-sub">Each item at each centre, grouped by how many months in a row it had stock but no consumption. Click a bar to see its items with qty and value.</p>
+      <div class="nw-buckets dash-skeleton" id="stk-unused" data-draw="buckets" data-source="stk_unused" data-match="status"></div>
+    </div>
+
+    <div class="nw-card" id="stk-expiry-card" data-embeddable>
+      <div class="nw-card-head">
+        <h3 id="stk-expiry-title">Dead stock by expiry · 30 Nov 2026</h3>
+        <span class="nw-card-tools"><button type="button" class="nw-btn" data-bk-all="open" data-bk-target="stk-expiry">Expand all</button><button type="button" class="nw-btn" data-bk-all="close" data-bk-target="stk-expiry">Collapse all</button></span>
+      </div>
+      <p class="nw-sub">Dead stock (3+ months unused) grouped by days from 30 Nov 2026 to the expiry date on the sheet. Most items have no expiry date recorded. Click a bar to see its items.</p>
+      <div class="nw-buckets dash-skeleton" id="stk-expiry" data-draw="buckets" data-source="stk_expiry" data-match="expiry_bucket" data-only="dead"></div>
+    </div>
+
+    <div class="nw-card" id="stk-dept-card" data-embeddable>
+      <h3 id="stk-dept-title">Dead and slow-moving stock by department</h3>
+      <p class="nw-sub">₹ on 30 Nov 2026, most dead stock first.</p>
+      <div class="nw-table-wrap">
+        <table class="nw-table" id="stk-dept-table" data-source="stk_dept" data-row-key="dept">
+          <thead><tr>
+            <th data-field="dept">Division › Department</th>
+            <th data-field="closing" data-fmt="inr">Closing value</th>
+            <th data-field="dead" data-fmt="inr">Dead stock</th>
+            <th data-field="dead_pct" data-fmt="pct" data-good="down">Dead % of closing</th>
+            <th data-field="slow" data-fmt="inr">Slow moving</th>
+            <th data-field="dead_items" data-fmt="int">Dead items</th>
+          </tr></thead>
+          <tbody class="dash-skeleton" data-draw="tbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <details class="ov-foot" id="notes">
+    <summary>About this project and how the numbers are worked out</summary>
+    <ul>
+      <li><b>What it is.</b> A seven-page business dashboard for a diagnostics chain (radiology, pathology lab and genetics across five centres), built as a portfolio project. It covers sales growth, department mix, outstanding dues, client settlements, purchase and consumption against sales, and stock ageing and expiry.</li>
+      <li><b>The data.</b> Entirely synthetic. A seeded script generates about 3,000 monthly sales rows (Jan 2023–Nov 2026), 600 outstanding rows, 1,000 settlement rows, 1,700 purchase and consumption rows and 400 stock items for made-up centres, clients and staff, with realistic seasonality, price rises, a new centre ramping up and slow-paying clients. The generator script and data files are in the repository.</li>
+      <li><b>Financial year.</b> April to March. FY 2026-27 is April–November 2026, compared like-for-like with April–November 2025.</li>
+      <li><b>Sales.</b> Net billed revenue. Shown in ₹ crore (1 crore = 10 million) or ₹ lakh (1 lakh = 100,000).</li>
+      <li><b>Cases.</b> Number of tests or scans billed.</li>
+      <li><b>Outstanding.</b> Amount billed to credit clients (hospitals, corporates, insurers, government schemes, franchise collection points) and not yet paid, aged from the visit month to 30 Nov 2026.</li>
+      <li><b>Settlement.</b> Payments received against those bills. Amount settled = received + TDS (tax deducted at source) + deductions (amounts the client refused to pay). Days to settle is weighted by amount.</li>
+      <li><b>Purchase and consumption.</b> Purchase is the value of goods received (GRN). Consumption is the value of stock used in tests and scans, from the monthly consumption sheet; X-Ray, Mammography and Cytogenetics do not record it. Both are compared with sales of the same months.</li>
+      <li><b>Dead stock.</b> An item at a centre with closing stock but no consumption for 3 or more months in a row. Slow moving is 1 or 2 months.</li>
+      <li><b>Skills shown.</b> Data modelling, KPI design, time-intelligence measures (YTD, like-for-like growth, last 12 months), receivables aging, inventory ageing and expiry, and interactive charts with a page-wide filter.</li>
+      <li><b>Segments.</b> Overall = all divisions; Radiology, Lab and Genetics are the three divisions. The Segment filter shows or hides them on the Overview.</li>
+      <li><b>Growth %.</b> (current − previous) ÷ previous × 100, blank when the previous figure is missing or zero. Total growth is worked out from the column totals, comparing only the months that have sales in both columns, never by averaging monthly percentages.</li>
+      <li><b>A-Sales 2026.</b> Actual sales recorded so far (January to November).</li>
+      <li><b>F-Sales 2026.</b> Forecast: months with data are actual; later months are the same month a year earlier × this year's growth (January–November 2026 against the same months of 2025), worked out for each division and added up. Forecast figures are shown in italics, and as dashed lines with hollow points on the charts.</li>
+      <li><b>Filters.</b> Centre applies to every page. Segment, Year, Financial year, Month and the Actual / Forecast switch apply to the Overview; totals add up only the months selected.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="d3.min.js"></script>
+<script src="data.js"></script>
+<script src="runtime.js"></script>
+<script src="nw-calcs.js"></script>
+<script src="nw-charts.js"></script>
+<script src="nw-page.js"></script>
+
+</div>
+</body>
+</html>
